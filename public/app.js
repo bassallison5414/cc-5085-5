@@ -125,6 +125,7 @@ function renderAll() {
   renderTicklog();
   renderGrants();
   renderVerify();
+  renderLedger();
 }
 
 function renderLegend() {
@@ -193,6 +194,14 @@ function renderBoard() {
       ctx.strokeStyle = '#ffd479';
       ctx.stroke();
     }
+    if (occ.stranded) {
+      ctx.beginPath();
+      ctx.setLineDash([4, 3]);
+      ctx.arc(cx + px.w / 2, cy + px.h / 2, r + 5, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ff6b6b';
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
   }
 
   ctx.fillStyle = '#8ea0b8';
@@ -254,9 +263,13 @@ function renderHud() {
   el('cursor').textContent = sim.junction.cursor ? sim.branchKey(sim.junction.cursor) : (sim.rotation === 0 ? 'A' : 'B');
   el('room').textContent = arb && arb.outRoom ? '是' : '否';
   el('delivered').textContent = String(sim.delivered.size);
+  el('recycler').textContent = String(sim.recycler.size);
   el('rot-label').textContent = sim.rotation === 0 ? '旋转：水平直通 A' : '旋转：垂直直通 B';
   el('note').textContent = state.branchRemoved
-    ? `已拔带 ${state.branchRemoved.beltId}（t${state.branchRemoved.tick}），未过交接的物料可点“取回”。`
+    ? `已拔带 ${state.branchRemoved.beltId}（t${state.branchRemoved.tick}）` +
+      (state.branchRemoved.cancelled
+        ? `；在途交接 ${state.branchRemoved.cancelled.itemId} 的凭据已取消，物料入回收箱`
+        : '；未过交接点的物料留在原带，点“取回”收入回收箱') + '。'
     : '点击岔口或按“旋转岔口”切换通行方向；速度下拉即调传送间隔。';
 }
 
@@ -316,10 +329,32 @@ function renderVerify() {
 function labelFor(name) {
   return {
     'same-item-at-most-one-step-per-tick': '同一物件每拍最多前进一步',
-    'one-owner-per-cell': '堵塞波与所有权逐格对应',
+    'one-owner-per-cell': '每格唯一持有者，与带槽位一致',
     'blockage-wave-matches-ownership': '堵塞波与所有权逐格对应',
     'fair-rotation-between-ready-branches': '两路都有头件时获准公平轮转',
+    'item-conservation-no-double-collect': '物料守恒，回收箱不重收',
+    'transfer-credential-exactly-one-fate': '转移凭据每件去向唯一',
+    'ledger-replays-occupancy': '逐批账目重放逐拍占格图',
   }[name] || name;
+}
+
+function renderLedger() {
+  const sim = state.sim;
+  const open = sim.ledger.find((e) => e.kind === 'open');
+  el('ledger-open').textContent = open
+    ? `开工记录（t0）：${open.placements.map((p) => `${p.itemId}@${p.beltId}[${p.index}]`).join(' ') || '空载开工'}；此后每拍占格图的变化都可由下表账目解释。`
+    : '';
+  const ticks = [];
+  for (let t = sim.tick; t >= 0 && ticks.length < 10; t--) {
+    const expl = sim.explainOccupancy(t);
+    if (expl && (expl.entries.length || expl.changes.length)) ticks.push(expl);
+  }
+  const tbody = el('ledger').querySelector('tbody');
+  tbody.innerHTML = ticks.map((expl) => {
+    const entries = expl.entries.map((e) => `${e.kind}${e.itemId ? `:${e.itemId}` : ''}`).join(' ') || '—';
+    const changes = expl.changes.map((c) => `${c.cell} ${c.from ?? '·'}→${c.to ?? '·'}`).join('；') || '—';
+    return `<tr class="${expl.tick === sim.tick ? 'cur' : ''}"><td>${expl.tick}</td><td>${entries}</td><td>${changes}</td></tr>`;
+  }).join('');
 }
 
 function escapeHtml(s) {

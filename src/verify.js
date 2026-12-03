@@ -40,7 +40,12 @@ export function checkOwnership(sim) {
         if (occ.beltId !== null) problems.push(`tick ${snap.tick}: junction item has beltId`);
       } else {
         const slots = snap.belts[occ.beltId];
-        if (!slots || slots[occ.index]?.itemId !== occ.itemId) {
+        if (occ.stranded) {
+          const rec = sim.removedBelts.get(occ.beltId);
+          if (!rec || rec.slots[occ.index] !== occ.itemId) {
+            problems.push(`tick ${snap.tick}: stranded cell ${cell} mismatch on ${occ.beltId}[${occ.index}]`);
+          }
+        } else if (!slots || slots[occ.index]?.itemId !== occ.itemId) {
           problems.push(`tick ${snap.tick}: cell ${cell} ownership mismatch on ${occ.beltId}[${occ.index}]`);
         }
       }
@@ -60,6 +65,7 @@ export function checkBlockageContiguity(sim) {
       const belt = sim.config.belts.find((b) => b.id === branchId);
       if (!belt) continue;
       const slots = snap.belts[belt.id];
+      if (!slots) continue;
       let head = -1;
       for (let i = slots.length - 1; i >= 0; i--) {
         if (slots[i]) { head = i; break; }
@@ -95,17 +101,18 @@ export function checkFairRotation(sim) {
   const bId = sim.topo.junction.branchB;
   const branchOf = (id) => (id === aId ? 'A' : 'B');
   const grants = sim.grantColorSequence();
+  const rotationTicks = sim.log.spikes.filter((s) => s.kind === 'rotation').map((s) => s.tick);
   for (let i = 1; i < grants.length; i++) {
     const g1 = grants[i - 1];
     const g2 = grants[i];
     if (branchOf(g1.branch) === branchOf(g2.branch)) {
+      if (rotationTicks.some((t) => t > g1.tick && t <= g2.tick)) continue;
       const other = g1.branch === aId ? bId : aId;
-      const otherBelt = sim.config.belts.find((b) => b.id === other);
-      const otherHeadCell = cellOf(otherBelt, otherBelt.length - 1);
-      const otherKey = key(otherHeadCell.x, otherHeadCell.y);
       let readyBetween = false;
       for (const snap of sim.snapshots) {
-        if (snap.tick > g1.tick && snap.tick <= g2.tick && snap.occupancy[otherKey]) readyBetween = true;
+        if (snap.tick <= g1.tick || snap.tick > g2.tick) continue;
+        const rep = snap.arbitration?.branches.find((b) => b.branchId === other);
+        if (rep && !rep.removed && rep.waitReason === 'ready') readyBetween = true;
       }
       if (readyBetween) {
         problems.push(`tick ${g2.tick}: ${branchOf(g1.branch)} granted twice while ${branchOf(other)} had a head`);
@@ -188,11 +195,122 @@ function describe(snap) {
   return `${parts.length ? parts.join(' ') : '(empty)'} rot=${snap.rotation}`;
 }
 
+export function checkConservation(sim) {
+  const problems = [];
+  const seen = new Map();
+  const claim = (id, where) => {
+    if (seen.has(id)) problems.push(`item ${id} counted twice (${seen.get(id)} + ${where})`);
+    seen.set(id, where);
+  };
+  for (const id of sim.items.keys()) claim(id, 'live');
+  for (const id of sim.delivered.keys()) claim(id, 'delivered');
+  for (const id of sim.recycler.keys()) claim(id, 'recycler');
+  for (const id of sim.delivered.keys()) {
+    if (sim.recycler.has(id)) problems.push(`item ${id} delivered yet re-collected by recycler (回收箱重收)`);
+  }
+  for (const id of sim.everCreated) {
+    if (!seen.has(id)) problems.push(`item ${id} vanished: neither live, delivered, nor in recycler`);
+  }
+  return {
+    ok: problems.length === 0,
+    name: 'item-conservation-no-double-collect',
+    detail: problems.length === 0
+      ? `物料守恒：在册 ${sim.items.size} + 已交付 ${sim.delivered.size} + 回收箱 ${sim.recycler.size} = 已创建 ${sim.everCreated.size}，回收箱不重收`
+      : problems.slice(0, 4).join('; '),
+  };
+}
+
+export function checkTransferCredentials(sim) {
+  const problems = [];
+  for (const cred of sim.transfers.values()) {
+    if (cred.status === 'in-flight') {
+      if (sim.junction.slot !== cred.itemId) problems.push(`in-flight ${cred.itemId} not at junction`);
+    } else if (cred.status === 'cancelled') {
+      if (!sim.recycler.has(cred.itemId)) problems.push(`cancelled ${cred.itemId} not in recycler`);
+      if (sim.delivered.has(cred.itemId)) problems.push(`cancelled ${cred.itemId} also delivered`);
+    } else if (cred.status === 'completed') {
+      const onOut = sim.items.get(cred.itemId)?.beltId === sim.topo.out.id;
+      if (!onOut && !sim.delivered.has(cred.itemId)) {
+        problems.push(`completed ${cred.itemId} neither on out belt nor delivered`);
+      }
+    }
+  }
+  return {
+    ok: problems.length === 0,
+    name: 'transfer-credential-exactly-one-fate',
+    detail: problems.length === 0
+      ? '转移凭据：在途驻汇入口、取消入回收箱、完成上出口带，每件去向唯一'
+      : problems.slice(0, 4).join('; '),
+  };
+}
+
+export function checkLedgerReplay(sim) {
+  const problems = [];
+  const beltById = new Map(sim.config.belts.map((b) => [b.id, b]));
+  const open = sim.ledger.find((e) => e.kind === 'open');
+  if (!open) return { ok: false, name: 'ledger-replays-occupancy', detail: '缺少开工记录' };
+  const pos = new Map();
+  for (const p of open.placements) {
+    const c = cellOf(beltById.get(p.beltId), p.index);
+    pos.set(p.itemId, { type: 'cell', key: key(c.x, c.y) });
+  }
+  const byTick = new Map();
+  for (const e of sim.ledger) {
+    if (e.kind === 'open') continue;
+    if (!byTick.has(e.tick)) byTick.set(e.tick, []);
+    byTick.get(e.tick).push(e);
+  }
+  const lastSnapByTick = new Map();
+  for (const snap of sim.snapshots) lastSnapByTick.set(snap.tick, snap);
+  const ticks = [...lastSnapByTick.keys()].sort((a, b) => a - b);
+  for (const tick of ticks) {
+    for (const e of byTick.get(tick) || []) {
+      if (e.kind === 'spawn' || e.kind === 'shift' || e.kind === 'exit') {
+        const idx = e.kind === 'spawn' ? e.index : e.toIndex;
+        const c = cellOf(beltById.get(e.beltId), idx);
+        pos.set(e.itemId, { type: 'cell', key: key(c.x, c.y) });
+      } else if (e.kind === 'grant') {
+        pos.set(e.itemId, { type: 'junction' });
+      } else if (e.kind === 'sink') {
+        pos.set(e.itemId, { type: 'sink' });
+      } else if (e.kind === 'retrieve' || e.kind === 'cancel') {
+        pos.set(e.itemId, { type: 'recycler' });
+      }
+    }
+    const expected = new Map();
+    for (const [itemId, p] of pos) {
+      if (p.type === 'cell') expected.set(p.key, itemId);
+      else if (p.type === 'junction') expected.set(key(sim.junction.x, sim.junction.y), itemId);
+    }
+    const snap = lastSnapByTick.get(tick);
+    const actual = new Map(Object.entries(snap.occupancy).map(([cell, occ]) => [cell, occ.itemId]));
+    if (expected.size !== actual.size) {
+      problems.push(`tick ${snap.tick}: ledger predicts ${expected.size} occupied cells, snapshot has ${actual.size}`);
+      continue;
+    }
+    for (const [cell, itemId] of expected) {
+      if (actual.get(cell) !== itemId) {
+        problems.push(`tick ${snap.tick}: cell ${cell} ledger=${itemId} snapshot=${actual.get(cell) ?? 'empty'}`);
+      }
+    }
+  }
+  return {
+    ok: problems.length === 0,
+    name: 'ledger-replays-occupancy',
+    detail: problems.length === 0
+      ? '逐批账目自开工记录重放，逐拍占格图完全吻合'
+      : problems.slice(0, 4).join('; '),
+  };
+}
+
 export function runChecks(sim) {
   return [
     checkSingleStep(sim),
     checkOwnership(sim),
     checkBlockageContiguity(sim),
     checkFairRotation(sim),
+    checkConservation(sim),
+    checkTransferCredentials(sim),
+    checkLedgerReplay(sim),
   ];
 }

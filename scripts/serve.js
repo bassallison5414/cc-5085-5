@@ -24,6 +24,7 @@ const server = createServer(async (req, res) => {
         { id: 'small-01', file: 'examples/small-01.json' },
         { id: 'complex-01', file: 'examples/complex-01.json' },
         { id: 'full-branches-01', file: 'examples/full-branches-01.json' },
+        { id: 'pull-out-01', file: 'examples/pull-out-01.json' },
       ]));
       return;
     }

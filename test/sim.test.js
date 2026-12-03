@@ -105,6 +105,17 @@ test('occupancy map is updated by the actual play loop, matching computed cells'
   assert.equal(snap.occupancyColors['5,2'], 'orange');
 });
 
+test('regression: stranded items stay on the occupancy map after a same-tick pull', () => {
+  const cfg = load('pull-out-01');
+  const sim = new Sim(cfg);
+  sim.removeBelt('left');
+  sim.step();
+  const snap = sim.snapshots.at(-1);
+  assert.equal(snap.occupancy['0,1']?.itemId, 'w1', 'stranded item must remain visible on the pulled belt cell');
+  assert.equal(snap.occupancy['0,1']?.stranded, true, 'stranded item is marked as stranded');
+  for (const c of runChecks(sim)) assert.equal(c.ok, true, `${c.name}: ${c.detail}`);
+});
+
 test('no two items ever share a cell or a tick', () => {
   const cfg = load('complex-01');
   const sim = new Sim(cfg);

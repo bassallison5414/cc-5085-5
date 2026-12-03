@@ -39,6 +39,9 @@ export class Sim {
     this.items = new Map();
     this.removedBelts = new Map();
     this.delivered = new Map();
+    this.recycler = new Map();
+    this.transfers = new Map();
+    this.everCreated = new Set(config.items.map((i) => i.id));
     this.spawnCursor = new Map();
     for (const belt of config.belts) {
       if (belt.source) this.spawnCursor.set(belt.id, { colorIndex: 0, spawned: 0 });
@@ -76,10 +79,16 @@ export class Sim {
       removals: [],
       sinks: [],
       spikes: [],
+      cancels: [],
       errors: [],
     };
     this.movedThisTick = new Set();
     this.snapshots = [];
+    this.ledger = [{
+      tick: 0,
+      kind: 'open',
+      placements: config.items.map((i) => ({ itemId: i.id, beltId: i.beltId, index: i.index })),
+    }];
     this.recordSnapshot();
   }
 
@@ -140,6 +149,7 @@ export class Sim {
     this.movedThisTick.add(itemId);
     if (kind === 'exit' || kind === 'shift') {
       this.log.gaps.push({ tick: this.tick, beltId: toBeltId, fromIndex: meta.fromIndex ?? toIndex - 1, toIndex, itemId, color: item.color });
+      this.ledger.push({ tick: this.tick, kind, itemId, beltId: toBeltId, fromIndex: meta.fromIndex ?? toIndex - 1, toIndex });
     }
     if (toIndex === toBelt.length - 1) item.headSince = this.tick;
     return item;
@@ -174,6 +184,11 @@ export class Sim {
     const outBelt = this.belts.get(out.id);
     if (!outBelt || outBelt.slots[0] !== null) return;
     if (t % outBelt.interval !== (outBelt.phase % outBelt.interval)) return;
+    const cred = this.transfers.get(item.id);
+    if (cred && cred.status === 'in-flight') {
+      cred.status = 'completed';
+      cred.completedTick = t;
+    }
     this.junction.slot = null;
     item.junctionInfo = null;
     this.move(item.id, outBelt.id, 0, 'exit', { fromIndex: -1, fromJunction: true });
@@ -218,6 +233,14 @@ export class Sim {
         y: this.junction.y,
         kind: 'merge',
       });
+      this.transfers.set(item.id, {
+        itemId: item.id,
+        fromBranch: branchId,
+        enteredTick: this.tick,
+        dwell: item.junctionInfo.dwell,
+        status: 'in-flight',
+      });
+      this.ledger.push({ tick: this.tick, kind: 'grant', itemId: item.id, fromBranch: branchId });
       this.junction.cursor = other(branchId);
       grants.push({
         tick: this.tick,
@@ -250,6 +273,7 @@ export class Sim {
         this.items.delete(item.id);
         sinks.push({ tick: t, itemId: item.id, color: item.color });
         this.log.sinks.push({ tick: t, itemId: item.id, color: item.color });
+        this.ledger.push({ tick: t, kind: 'sink', itemId: item.id, beltId: belt.id, index: last });
       }
       for (let i = last - 1; i >= 0; i--) {
         const id = belt.slots[i];
@@ -313,6 +337,8 @@ export class Sim {
     };
     this.items.set(id, rec);
     belt.slots[index] = id;
+    this.everCreated.add(id);
+    this.ledger.push({ tick: this.tick, kind: 'spawn', itemId: id, beltId, index });
     return rec;
   }
 
@@ -449,6 +475,22 @@ export class Sim {
       if (item.beltId !== null && this.removedBelts.has(item.beltId)) continue;
       throw new SimError('item has no cell', { itemId: item.id });
     }
+    for (const cred of this.transfers.values()) {
+      if (cred.status === 'in-flight' && this.junction.slot !== cred.itemId) {
+        throw new SimError('in-flight credential not at junction', { credential: cred, tick: this.tick });
+      }
+    }
+    const accounted = this.items.size + this.delivered.size + this.recycler.size;
+    if (accounted !== this.everCreated.size) {
+      throw new SimError('item conservation violated', { tick: this.tick, accounted, created: this.everCreated.size });
+    }
+    for (const id of this.recycler.keys()) {
+      if (this.delivered.has(id)) throw new SimError('recycler re-collects a delivered item', { itemId: id, tick: this.tick });
+      if (this.items.has(id)) throw new SimError('recycler item still live', { itemId: id, tick: this.tick });
+    }
+    for (const id of this.delivered.keys()) {
+      if (this.items.has(id)) throw new SimError('delivered item still live', { itemId: id, tick: this.tick });
+    }
   }
 
   recordSnapshot(step) {
@@ -463,6 +505,15 @@ export class Sim {
         if (!id) return;
         const c = cellOf(belt, index);
         occupancy[key(c.x, c.y)] = { itemId: id, color: this.items.get(id).color, beltId: belt.id, index };
+      });
+    }
+    for (const [beltId, rec] of this.removedBelts) {
+      rec.slots.forEach((id, index) => {
+        if (!id) return;
+        const item = this.items.get(id);
+        if (!item) return;
+        const c = cellOf(rec, index);
+        occupancy[key(c.x, c.y)] = { itemId: id, color: item.color, beltId, index, stranded: true };
       });
     }
     if (this.junction.slot) {
@@ -496,6 +547,7 @@ export class Sim {
       belts,
       occupancy,
       occupancyColors: Object.fromEntries(Object.entries(occupancy).map(([k, v]) => [k, v.color])),
+      recycler: [...this.recycler.values()].map((i) => ({ itemId: i.id, color: i.color })),
       grants: criteria.grants,
       moves: criteria.moves,
       sinks: criteria.sinks,
@@ -504,7 +556,29 @@ export class Sim {
   }
 
   snapshotAt(tick) {
-    return this.snapshots.find((s) => s.tick === tick) || null;
+    for (let i = this.snapshots.length - 1; i >= 0; i--) {
+      if (this.snapshots[i].tick === tick) return this.snapshots[i];
+    }
+    return null;
+  }
+
+  ledgerAt(tick) {
+    return this.ledger.filter((e) => e.tick === tick);
+  }
+
+  explainOccupancy(tick) {
+    const cur = this.snapshotAt(tick);
+    if (!cur) return null;
+    const prev = this.snapshotAt(tick - 1);
+    const before = prev ? prev.occupancy : {};
+    const cells = new Set([...Object.keys(before), ...Object.keys(cur.occupancy)]);
+    const changes = [];
+    for (const cell of cells) {
+      const from = before[cell]?.itemId ?? null;
+      const to = cur.occupancy[cell]?.itemId ?? null;
+      if (from !== to) changes.push({ cell, from, to });
+    }
+    return { tick, changes, entries: this.ledgerAt(tick) };
   }
 
   runUntil(targetTick) {
@@ -516,6 +590,26 @@ export class Sim {
     const belt = this.belts.get(beltId);
     if (!belt) throw new SimError(`unknown belt ${beltId}`);
     if (belt.role !== 'in') throw new SimError('only in-branch belts can be pulled out');
+
+    let cancelled = null;
+    const inFlightId = this.junction.slot;
+    if (inFlightId) {
+      const cred = this.transfers.get(inFlightId);
+      if (cred && cred.status === 'in-flight' && cred.fromBranch === beltId) {
+        cred.status = 'cancelled';
+        cred.cancelledTick = this.tick;
+        const item = this.items.get(inFlightId);
+        this.junction.slot = null;
+        this.junction.fromBranch = null;
+        item.junctionInfo = null;
+        this.items.delete(item.id);
+        this.recycler.set(item.id, item);
+        cancelled = { itemId: item.id, color: item.color, fromBranch: beltId, tick: this.tick };
+        this.log.cancels.push(cancelled);
+        this.ledger.push({ tick: this.tick, kind: 'cancel', itemId: item.id, fromBranch: beltId });
+      }
+    }
+
     const record = { ...belt, slots: [...belt.slots], removedTick: this.tick };
     this.belts.delete(beltId);
     this.removedBelts.set(beltId, record);
@@ -526,17 +620,18 @@ export class Sim {
       stranded.push({ itemId: id, color: item.color, index, hadCrossed: item.trail.some((e) => e.kind === 'merge') });
     });
     this.log.removals.push({ tick: this.tick, beltId, stranded });
+    this.ledger.push({ tick: this.tick, kind: 'remove', beltId, stranded: stranded.map((s) => s.itemId) });
     if (this.junction.cursor === beltId) {
       const alt = this.topo.straight === beltId ? this.topo.turn : this.topo.straight;
       this.junction.cursor = this.belts.has(alt) ? alt : null;
     }
-    return { tick: this.tick, beltId, stranded };
+    this.recordSnapshot();
+    return { tick: this.tick, beltId, stranded, cancelled };
   }
 
   retrieveFromRemoved() {
     const returned = [];
     for (const [beltId, belt] of this.removedBelts) {
-      const newSlots = [...belt.slots];
       belt.slots.forEach((id, index) => {
         if (!id) return;
         const item = this.items.get(id);
@@ -544,11 +639,12 @@ export class Sim {
         const hadCrossed = item.trail.some((e) => e.kind === 'merge');
         returned.push({ itemId: id, color: item.color, beltId, index, hadCrossed, retrievedTick: this.tick });
         this.items.delete(id);
-        newSlots[index] = null;
+        this.recycler.set(id, item);
+        this.ledger.push({ tick: this.tick, kind: 'retrieve', itemId: id, beltId, index });
       });
-      belt.slots = newSlots;
     }
     this.log.retrievals.push(...returned);
+    if (returned.length) this.recordSnapshot();
     return returned;
   }
 

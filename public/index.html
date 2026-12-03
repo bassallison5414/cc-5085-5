@@ -38,6 +38,7 @@
         <span class="badge">游标 <strong id="cursor">A</strong></span>
         <span class="badge">下游空位 <strong id="room">是</strong></span>
         <span class="badge">已汇入 <strong id="delivered">0</strong></span>
+        <span class="badge">回收箱 <strong id="recycler">0</strong></span>
       </div>
       <div class="legend" id="legend"></div>
       <div id="note"></div>
@@ -67,6 +68,17 @@
       <h2>验收 / 计算端</h2>
       <div id="verify"></div>
       <div id="err"></div>
+    </section>
+  </div>
+
+  <div class="panels">
+    <section class="panel" style="grid-column: 1 / -1">
+      <h2>逐批账目 <span class="badge">开工记录 → 逐拍占格变化</span></h2>
+      <div class="scroll"><table id="ledger">
+        <thead><tr><th>t</th><th>账目条目</th><th>占格变化</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+      <p id="ledger-open" class="legend"></p>
     </section>
   </div>
 </main>

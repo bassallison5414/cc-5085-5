@@ -16,7 +16,7 @@ function report(name, checks) {
 
 let allOk = true;
 
-for (const name of ['small-01', 'complex-01', 'full-branches-01']) {
+for (const name of ['small-01', 'complex-01', 'full-branches-01', 'pull-out-01']) {
   const cfg = load(name);
   const sim = new Sim(cfg);
   for (let i = 0; i < cfg.maxTicks; i++) sim.step();
@@ -34,7 +34,29 @@ for (const name of ['small-01', 'complex-01', 'full-branches-01']) {
   const retrieved = sim.retrieveFromRemoved();
   const checks = [checkRetrieval(removal, retrieved)];
   allOk = report('pull-out + retrieval (full-branches t=4)', checks) && allOk;
-  console.log(`  before pull: left=${JSON.stringify(before.belts.left)} stranded=${removal.stranded.length}`);
+  console.log(`  before pull: left=${JSON.stringify(before.belts.left)} stranded=${removal.stranded.length} cancelled=${removal.cancelled?.itemId ?? '(none)'}`);
+}
+
+{
+  const cfg = load('pull-out-01');
+  const sim = new Sim(cfg);
+  sim.step(); // t1：w1 获准进汇入口，凭据在途
+  const removal = sim.removeBelt('left'); // 拆支路与在途交接并发 → 凭据取消
+  const retrieved = sim.retrieveFromRemoved();
+  while (sim.tick < cfg.maxTicks) sim.step();
+  const checks = runChecks(sim);
+  allOk = report('pull-out concurrent with in-flight handoff (pull-out-01 t=1)', checks) && allOk;
+  console.log(`  在途凭据取消: ${removal.cancelled?.itemId ?? '(none)'} → 回收箱；从原带取回: ${retrieved.length} 件`);
+  console.log(`  点数: 已交付 ${sim.delivered.size} + 回收箱 ${sim.recycler.size} + 在册 ${sim.items.size} = 已创建 ${sim.everCreated.size}`);
+  const open = sim.ledger.find((e) => e.kind === 'open');
+  console.log(`  开工记录: ${open.placements.map((p) => `${p.itemId}@${p.beltId}[${p.index}]`).join(' ')}`);
+  for (const t of [1, 2, 4, 5]) {
+    const expl = sim.explainOccupancy(t);
+    if (!expl || (!expl.changes.length && !expl.entries.length)) continue;
+    const cells = expl.changes.map((c) => `${c.cell} ${c.from ?? '·'}→${c.to ?? '·'}`).join(' ') || '(无占格变化)';
+    const entries = expl.entries.map((e) => `${e.kind}${e.itemId ? ':' + e.itemId : ''}`).join(' ') || '(无账目)';
+    console.log(`  t${t} 占格变化[${cells}] 账目[${entries}]`);
+  }
 }
 
 {

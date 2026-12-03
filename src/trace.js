@@ -50,7 +50,7 @@ export function occupancyAt(sim, tick) {
     for (let x = 0; x < g.width; x++) {
       const hit = snap.occupancy[`${x},${y}`];
       if (!hit) row += cells.has(`${x},${y}`) ? '-' : '.';
-      else row += hit.color[0].toUpperCase();
+      else row += hit.stranded ? hit.color[0] : hit.color[0].toUpperCase();
     }
     rows.push(row);
   }
