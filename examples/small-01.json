@@ -1,0 +1,20 @@
+{
+  "id": "small-01",
+  "title": "小例：双入口三岔带（可手推）",
+  "grid": { "width": 8, "height": 5 },
+  "junction": {
+    "x": 5, "y": 2, "branchA": "left", "branchB": "bottom",
+    "out": "right", "outDir": "E", "rotation": 0, "gateEvery": 1
+  },
+  "sinkEvery": 1,
+  "belts": [
+    { "id": "left", "role": "in", "dir": "E", "x": 0, "y": 2, "length": 5, "interval": 1, "phase": 0 },
+    { "id": "bottom", "role": "in", "dir": "N", "x": 5, "y": 4, "length": 2, "interval": 1, "phase": 0 },
+    { "id": "right", "role": "out", "dir": "E", "x": 6, "y": 2, "length": 2, "interval": 1, "phase": 0 }
+  ],
+  "items": [
+    { "id": "blue-1", "color": "blue", "beltId": "left", "index": 2 },
+    { "id": "o-1", "color": "orange", "beltId": "bottom", "index": 1 }
+  ],
+  "maxTicks": 12
+}

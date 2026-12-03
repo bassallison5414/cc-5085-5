@@ -1,0 +1,172 @@
+{
+  "id": "small-01",
+  "hand": {
+    "title": "手推占格（A 直行 + B 转弯，直通滞留 1 拍、转弯滞留 2 拍）",
+    "notes": [
+      "A 头件 blue-1 在 [4]（t0），B 头件 o-1 在 [1]（t0）。",
+      "t1: 闸门开，游标初始为直通 A，但 A 头件尚未到 head[4]（在 [2]→[3]），A 不 due；B 头件在 head[1] 且 due，故 B 获准 → 汇入口落 o-1。",
+      "t1 同拍 A 空位前传：blue-1 [2]→[3]。",
+      "t2: 汇入口 o-1 为转弯件，至少留 2 拍（t1、t2），t2 不输出；A 头件 [3]→[4]，但 head 被自占，t2 到达 head 后不再动。",
+      "t3: o-1 滞留满 2 拍，出口 right[0] 空且 right 速度 1 拍/格 → o-1 落入 right[0]；游标已翻到 A，A 头件 due → blue-1 获准、汇入口落 blue-1（A 直通，滞留 1 拍）。",
+      "t4: blue-1 滞留 1 拍后，出口 right[0] 仍被 o-1 占（o-1 于 t4 才前传到 right[1]），故 blue-1 继续占汇入口。",
+      "t5: right[0] 空，blue-1 落入 right[0]。",
+      "t6: blue-1 前传到 right[1]。t7 起全空。"
+    ],
+    "ticks": [
+      {
+        "tick": 1,
+        "cells": [
+          "3,2:blue",
+          "5,2:orange"
+        ]
+      },
+      {
+        "tick": 2,
+        "cells": [
+          "4,2:blue",
+          "5,2:orange"
+        ]
+      },
+      {
+        "tick": 3,
+        "cells": [
+          "5,2:blue",
+          "6,2:orange"
+        ]
+      },
+      {
+        "tick": 4,
+        "cells": [
+          "5,2:blue",
+          "7,2:orange"
+        ]
+      },
+      {
+        "tick": 5,
+        "cells": [
+          "6,2:blue"
+        ]
+      },
+      {
+        "tick": 6,
+        "cells": [
+          "7,2:blue"
+        ]
+      },
+      {
+        "tick": 7,
+        "cells": []
+      }
+    ]
+  },
+  "actual": [
+    {
+      "tick": 1,
+      "cells": [
+        "3,2:blue",
+        "5,2:orange"
+      ]
+    },
+    {
+      "tick": 2,
+      "cells": [
+        "4,2:blue",
+        "5,2:orange"
+      ]
+    },
+    {
+      "tick": 3,
+      "cells": [
+        "5,2:blue",
+        "6,2:orange"
+      ]
+    },
+    {
+      "tick": 4,
+      "cells": [
+        "5,2:blue",
+        "7,2:orange"
+      ]
+    },
+    {
+      "tick": 5,
+      "cells": [
+        "6,2:blue"
+      ]
+    },
+    {
+      "tick": 6,
+      "cells": [
+        "7,2:blue"
+      ]
+    },
+    {
+      "tick": 7,
+      "cells": []
+    },
+    {
+      "tick": 8,
+      "cells": []
+    },
+    {
+      "tick": 9,
+      "cells": []
+    },
+    {
+      "tick": 10,
+      "cells": []
+    },
+    {
+      "tick": 11,
+      "cells": []
+    },
+    {
+      "tick": 12,
+      "cells": []
+    }
+  ],
+  "comparison": [
+    {
+      "tick": 1,
+      "hand": "3,2:blue 5,2:orange",
+      "actual": "3,2:blue 5,2:orange",
+      "match": true
+    },
+    {
+      "tick": 2,
+      "hand": "4,2:blue 5,2:orange",
+      "actual": "4,2:blue 5,2:orange",
+      "match": true
+    },
+    {
+      "tick": 3,
+      "hand": "5,2:blue 6,2:orange",
+      "actual": "5,2:blue 6,2:orange",
+      "match": true
+    },
+    {
+      "tick": 4,
+      "hand": "5,2:blue 7,2:orange",
+      "actual": "5,2:blue 7,2:orange",
+      "match": true
+    },
+    {
+      "tick": 5,
+      "hand": "6,2:blue",
+      "actual": "6,2:blue",
+      "match": true
+    },
+    {
+      "tick": 6,
+      "hand": "7,2:blue",
+      "actual": "7,2:blue",
+      "match": true
+    },
+    {
+      "tick": 7,
+      "hand": "",
+      "actual": "",
+      "match": true
+    }
+  ]
+}

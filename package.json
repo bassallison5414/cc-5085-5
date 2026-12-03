@@ -1,0 +1,15 @@
+{
+  "name": "belt-forge-sandbox",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Deterministic conveyor-merge sandbox: double-entry T-junction, fair rotation, downstream throttling, blockage waves, branch pull-out retrieval.",
+  "scripts": {
+    "start": "node scripts/serve.js",
+    "test": "node --test",
+    "verify": "node scripts/verify.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

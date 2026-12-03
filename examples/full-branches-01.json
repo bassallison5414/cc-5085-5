@@ -1,0 +1,108 @@
+{
+  "id": "full-branches-01",
+  "title": "专用例：两条满带向空支路并入",
+  "grid": {
+    "width": 11,
+    "height": 6
+  },
+  "junction": {
+    "x": 7,
+    "y": 2,
+    "branchA": "left",
+    "branchB": "bottom",
+    "out": "right",
+    "outDir": "E",
+    "rotation": 0,
+    "gateEvery": 1
+  },
+  "sinkEvery": 1,
+  "belts": [
+    {
+      "id": "left",
+      "role": "in",
+      "dir": "E",
+      "x": 1,
+      "y": 2,
+      "length": 6,
+      "interval": 1,
+      "phase": 0
+    },
+    {
+      "id": "bottom",
+      "role": "in",
+      "dir": "N",
+      "x": 7,
+      "y": 5,
+      "length": 3,
+      "interval": 1,
+      "phase": 0
+    },
+    {
+      "id": "right",
+      "role": "out",
+      "dir": "E",
+      "x": 8,
+      "y": 2,
+      "length": 3,
+      "interval": 1,
+      "phase": 0
+    }
+  ],
+  "items": [
+    {
+      "id": "L0",
+      "color": "blue",
+      "beltId": "left",
+      "index": 0
+    },
+    {
+      "id": "L1",
+      "color": "blue",
+      "beltId": "left",
+      "index": 1
+    },
+    {
+      "id": "L2",
+      "color": "teal",
+      "beltId": "left",
+      "index": 2
+    },
+    {
+      "id": "L3",
+      "color": "blue",
+      "beltId": "left",
+      "index": 3
+    },
+    {
+      "id": "L4",
+      "color": "teal",
+      "beltId": "left",
+      "index": 4
+    },
+    {
+      "id": "L5",
+      "color": "blue",
+      "beltId": "left",
+      "index": 5
+    },
+    {
+      "id": "B0",
+      "color": "orange",
+      "beltId": "bottom",
+      "index": 0
+    },
+    {
+      "id": "B1",
+      "color": "orange",
+      "beltId": "bottom",
+      "index": 1
+    },
+    {
+      "id": "B2",
+      "color": "violet",
+      "beltId": "bottom",
+      "index": 2
+    }
+  ],
+  "maxTicks": 24
+}

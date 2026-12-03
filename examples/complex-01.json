@@ -1,0 +1,30 @@
+{
+  "id": "complex-01",
+  "title": "复杂案例：两条满带向空支路并入，下游慢带限流",
+  "grid": { "width": 12, "height": 6 },
+  "junction": {
+    "x": 8, "y": 2, "branchA": "left", "branchB": "bottom",
+    "out": "right", "outDir": "E", "rotation": 0, "gateEvery": 1
+  },
+  "sinkEvery": 1,
+  "belts": [
+    { "id": "left", "role": "in", "dir": "E", "x": 1, "y": 2, "length": 7, "interval": 1, "phase": 0,
+      "source": { "every": 4, "offset": 2, "colors": ["blue", "teal"] } },
+    { "id": "bottom", "role": "in", "dir": "N", "x": 8, "y": 5, "length": 3, "interval": 1, "phase": 0,
+      "source": { "every": 4, "offset": 0, "colors": ["orange", "violet"] } },
+    { "id": "right", "role": "out", "dir": "E", "x": 9, "y": 2, "length": 3, "interval": 3, "phase": 0 }
+  ],
+  "items": [
+    { "id": "b0", "color": "blue", "beltId": "left", "index": 0 },
+    { "id": "b1", "color": "blue", "beltId": "left", "index": 1 },
+    { "id": "t2", "color": "teal", "beltId": "left", "index": 2 },
+    { "id": "b3", "color": "blue", "beltId": "left", "index": 3 },
+    { "id": "b4", "color": "blue", "beltId": "left", "index": 4 },
+    { "id": "t5", "color": "teal", "beltId": "left", "index": 5 },
+    { "id": "b6", "color": "blue", "beltId": "left", "index": 6 },
+    { "id": "o0", "color": "orange", "beltId": "bottom", "index": 0 },
+    { "id": "o1", "color": "orange", "beltId": "bottom", "index": 1 },
+    { "id": "v2", "color": "violet", "beltId": "bottom", "index": 2 }
+  ],
+  "maxTicks": 40
+}

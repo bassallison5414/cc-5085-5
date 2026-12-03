@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工坊沙盘 · 双入口三岔带</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <h1>工坊沙盘 <span>· 双入口三岔带</span></h1>
+  <div class="controls">
+    <select id="example" aria-label="选择案例"></select>
+    <button id="play" class="primary">▶ 播放</button>
+    <button id="step">⏭ 单步</button>
+    <button id="reset">⟲ 重置</button>
+    <button id="rotate">⇄ 旋转岔口</button>
+    <label class="badge">速度
+      <select id="speed" aria-label="传送速度">
+        <option value="1">1 拍/格</option>
+        <option value="2">2 拍/格</option>
+        <option value="3">3 拍/格</option>
+      </select>
+    </label>
+    <button id="pull">✂ 同拍拔带</button>
+    <button id="retrieve">↩ 取回</button>
+  </div>
+</header>
+
+<main>
+  <div class="panels">
+    <section class="panel">
+      <h2>逐拍占格图 <span id="rot-label" class="badge"></span></h2>
+      <div id="board-wrap"><canvas id="board" width="720" height="360" tabindex="0" aria-label="占格图"></canvas></div>
+      <div class="status">
+        <span class="badge">tick <strong id="tick">0</strong></span>
+        <span class="badge">闸门 <strong id="gate">开</strong></span>
+        <span class="badge">游标 <strong id="cursor">A</strong></span>
+        <span class="badge">下游空位 <strong id="room">是</strong></span>
+        <span class="badge">已汇入 <strong id="delivered">0</strong></span>
+      </div>
+      <div class="legend" id="legend"></div>
+      <div id="note"></div>
+    </section>
+
+    <section class="panel">
+      <h2>逐拍记录</h2>
+      <div class="scroll"><table id="ticklog">
+        <thead><tr><th>t</th><th>A 头</th><th>B 头</th><th>获准</th><th>说明</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </section>
+  </div>
+
+  <div class="panels">
+    <section class="panel">
+      <h2>获准汇入颜色序列</h2>
+      <div class="grant-seq" id="grants"></div>
+      <div class="legend">
+        <span><i class="sw" style="background:var(--blue)"></i>A 支路（左入口）</span>
+        <span><i class="sw" style="background:var(--orange)"></i>B 支路（下入口）</span>
+      </div>
+      <p id="divergence" class="legend"></p>
+    </section>
+
+    <section class="panel">
+      <h2>验收 / 计算端</h2>
+      <div id="verify"></div>
+      <div id="err"></div>
+    </section>
+  </div>
+</main>
+
+<script type="module" src="/app.js"></script>
+</body>
+</html>
